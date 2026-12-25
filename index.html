@@ -458,6 +458,28 @@ font: 700 10px/1.2 var(--sans); background: var(--field); border: 1px solid var(
 .inv-item-name { font: 600 13px var(--sans); color: var(--ink); margin-bottom: 2px; }
 .inv-item-desc { font: 12px var(--serif); color: var(--muted); line-height: 1.4; }
 .inv-item-time { font: 11px var(--sans); color: var(--muted); margin-top: 4px; }
+/* ---- Ввод результата мини-игры ---- */
+.mini-result {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px;
+  padding: 10px 12px; background: var(--field);
+  border: 1px dashed var(--line-strong); border-radius: 10px;
+  font: 600 12.5px var(--sans); color: var(--ink);
+}
+.mini-result label { flex: 1 1 150px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mini-result input[type="number"] {
+  appearance: none; -moz-appearance: textfield;
+  width: 76px; padding: 7px 10px; text-align: center;
+  font: 700 15px var(--mono); font-variant-numeric: tabular-nums; color: var(--ink);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: inset var(--shadow-soft);
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+.mini-result input[type="number"]::-webkit-outer-spin-button,
+.mini-result input[type="number"]::-webkit-inner-spin-button { appearance: none; margin: 0; }
+.mini-result input[type="number"]:focus {
+  outline: none; border-color: var(--accent); background: var(--field-focus); box-shadow: var(--ring);
+}
+.mini-result .btn { flex: 0 0 auto; padding: 7px 13px; font-size: 13px; }
 /* ---- Лог эффектов ---- */
 .effects-log-view {
   display: flex; flex-direction: column; gap: 16px; padding: 20px; background: var(--paper);
@@ -3367,6 +3389,9 @@ selectArena(btn.getAttribute('data-arena-target'));
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
+  /* Место под полосу прокрутки зарезервировано всегда: при выпадении молитвы
+     блок результата растёт, и без этого содержимое вкладки меняет ширину */
+  scrollbar-gutter: stable;
 }
 /* ---------- Колесо фортуны: адаптированный визуал ---------- */
 .wheel-wrap {
@@ -3408,7 +3433,13 @@ selectArena(btn.getAttribute('data-arena-target'));
 .wheel-result {
   margin-top: 20px; border-radius: 12px; padding: 16px 18px; display: flex; align-items: center; gap: 14px;
   border: 1px solid var(--line); background: var(--side); opacity: .55; transition: .3s;
+  /* Высота блока постоянна: до первого вращения место под иллюстрацию уже занято,
+     поэтому выпадение молитвы не меняет размер страницы */
+  min-height: 146px;
 }
+/* Скрытая иллюстрация продолжает занимать своё место */
+.wheel-result > .prayer-art-frame[hidden] { display: flex; visibility: hidden; }
+@media (max-width: 540px) { .wheel-result { min-height: 112px; } }
 .wheel-result.show { opacity: 1; border-color: var(--gold-border); background: var(--gold-soft); }
 .wheel-result-icon {
   width: 38px; height: 38px; border-radius: 10px; flex: none; display: grid; place-items: center;
@@ -3417,6 +3448,10 @@ selectArena(btn.getAttribute('data-arena-target'));
 .wheel-result.show .wheel-result-icon { opacity: 1; }
 .wheel-result-label { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .wheel-result-text { font-size: 20px; font-weight: 600; color: var(--ink); line-height: 1.25; margin-top: 2px; word-break: break-word; }
+.wheel-result-desc {
+  font-size: 13px; line-height: 1.45; color: var(--muted); margin-top: 4px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
 /* --- панель вариантов --- */
 .wheel-panel-title { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0 0 12px; }
 .wheel-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 4px; }
@@ -3425,6 +3460,9 @@ selectArena(btn.getAttribute('data-arena-target'));
   padding: 7px 12px; border-radius: 999px; font-size: 13px; font-family: var(--sans); cursor: pointer; transition: .18s;
 }
 .wheel-chip:hover { color: var(--gold-ink); border-color: var(--gold-border); background: var(--gold-soft); }
+.wheel-chip--sound { margin-left: auto; }
+.wheel-chip--sound[aria-pressed="false"] { opacity: .6; }
+.wheel-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wheel-list-head { display: flex; justify-content: space-between; align-items: center; margin: 22px 0 10px; }
 .wheel-list-head h2 { margin: 0; }
 .wheel-count { font-size: 12px; color: var(--muted); background: var(--field); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); }
@@ -3509,6 +3547,7 @@ selectArena(btn.getAttribute('data-arena-target'));
       <button class="wheel-chip" data-preset="neutral" type="button">Нейтральные молитвы</button>
       <button class="wheel-chip" data-preset="vulgarity" type="button">Гнусности</button>
       <button class="wheel-chip" data-preset="clear" type="button">Очистить</button>
+      <button class="wheel-chip wheel-chip--sound" id="wheel-sound-toggle" type="button" aria-pressed="true" title="Щелчки при вращении и сигнал при выпадении">🔔 Звук: вкл.</button>
     </div>
     <div class="wheel-list-head">
       <h2 class="wheel-panel-title" style="margin:0">Список</h2>
@@ -3775,7 +3814,7 @@ selectArena(btn.getAttribute('data-arena-target'));
 <li><b>Включаемые.</b> «Следы паломника» и «Милость костра» — после старта игры; «Билет в театр теней» — до старта. Активные «Следы паломника», «Милость костра» и «Билет в театр теней» защищены от сброса положительных молитв до конца прохождения.</li>
 <li><b>По событию.</b> «Сладкая кровь», «Шёпот за гранью», «Цена долгих мук», «Право на вызов», «Кровавый залог», «Проклятый залог», «Дар ярмарочного беса», «Пряник надзирателя», «Кнут надзирателя» ждут своего события: завершения, дропа, мини-игры или дуэли.</li>
 <li><b>Один экземпляр.</b> Обычные молитвы не дублируются. Исключения: гнусности (каждая активация — отдельный предмет) и «Право на вызов» (можно копить несколько копий).</li>
-<li><b>Снятие положительных.</b> «Пожиратель даров», «Поругание святыни» и «Развенчание» не трогают активные «Следы паломника», «Милость костра» и «Билет в театр теней». «Печать сохранения» блокирует эти три молитвы, но не «Дар с подменой».</li>
+<li><b>Снятие положительных.</b> «Пожиратель даров», «Поругание святыни» и «Развенчание» не трогают активные «Следы паломника», «Милость костра» и «Билет в театр теней». «Печать сохранения» — одноразовая: она блокирует одну из этих молитв, аннулирует её эффект и сгорает. «Дар с подменой» пробивает защиту: печать его не блокирует и не расходуется.</li>
 <li><b>Блокировка негатива.</b> «Молитва об очищении» при получении снимает случайную негативную молитву. Если негативных молитв нет, она остаётся и блокирует следующую негативную молитву.</li>
 </ol>
 <div class="rules-table-wrap">
@@ -3799,7 +3838,7 @@ selectArena(btn.getAttribute('data-arena-target'));
 <tr><td>Пряник надзирателя</td><td>Дроп: штраф 0%</td><td>При дропе</td></tr>
 <tr><td>Следы паломника</td><td>Включаются после старта: можно смотреть прохождение; формулу очков и награды не меняют</td><td>После завершения или дропа, если включены</td></tr>
 <tr><td>Второй оборот судьбы</td><td>Вручную: реролл лота аукциона</td><td>При применении</td></tr>
-<tr><td>Печать сохранения</td><td>Блокирует «Пожирателя даров», «Поругание святыни», «Развенчание»</td><td>Когда блокирует</td></tr>
+<tr><td>Печать сохранения</td><td>Одноразово блокирует одну молитву, снимающую молитвы: «Пожиратель даров», «Поругание святыни», «Развенчание». «Дар с подменой» не блокирует</td><td>Сгорает после блокировки</td></tr>
 <tr><td>Молитва об очищении</td><td>При получении снимает случайную негативную молитву; если негативных молитв нет — блокирует следующую</td><td>При снятии негатива или блокировке</td></tr>
 <tr><td>Дань за ранг</td><td>Сразу: очки по текущему месту в таблице</td><td>Сразу</td></tr>
 <tr><td>Чужая благодать</td><td>Вручную: очки по числу положительных молитв случайного соперника</td><td>При применении</td></tr>
@@ -3846,7 +3885,7 @@ selectArena(btn.getAttribute('data-arena-target'));
 <tr><td>Клеймо четвёртой язвы</td><td>Лимит входящих гнусностей 3 → 4</td><td>После любого завершения; дроп не расходует</td></tr>
 <tr><td>Цена долгих мук</td><td>Завершение обычной игры: −3 / −6 / −9 по HLTB</td><td>После завершения обычной игры; дроп и просмотр не расходуют</td></tr>
 <tr><td>Шёпот за гранью</td><td>Завершение обычной игры: −5% очков</td><td>После завершения обычной игры; дроп и просмотр не расходуют</td></tr>
-<tr><td>Проклятие с отдачей</td><td>Сразу: случайная гнусность на себя</td><td>Сразу</td></tr>
+<tr><td>Проклятие с отдачей</td><td>Сразу: заменяется случайной негативной молитвой, которая применяется на владельца</td><td>Сразу</td></tr>
 <tr><td>Палец в уплату</td><td>Сразу: −1 гнилой палец</td><td>Сразу</td></tr>
 <tr><td>Проклятый залог</td><td>Следующая дуэль с участием владельца: 3% за победу, 7% штрафа при поражении</td><td>После этой дуэли</td></tr>
 </tbody>
@@ -3864,7 +3903,7 @@ selectArena(btn.getAttribute('data-arena-target'));
 <li><b>Слот занимается даже тогда,</b> когда последствие заблокировано «Печатью сохранения» или «Молитвой об очищении»: гнусность уже применена.</li>
 <li><b>Сброс лимита</b> — только после завершения прохождения или просмотра. Дроп лимит не сбрасывает.</li>
 <li><b>Снятие «Клейма четвёртой язвы»</b> возвращает предел к 3, но уже использованные слоты остаются в счётчике.</li>
-<li><b>Себе гнусность применить нельзя.</b> Исключение — «Проклятие с отдачей»: оно бросает случайную гнусность на владельца.</li>
+<li><b>Себе гнусность применить нельзя.</b> «Проклятие с отдачей» гнусностью не является: оно заменяется случайной негативной молитвой самого владельца.</li>
 <li><b>Цель должна быть доступна:</b> если лимит заполнен, кнопка цели блокируется с причиной.</li>
 </ol>
 <div class="rules-table-wrap">
@@ -3875,7 +3914,7 @@ selectArena(btn.getAttribute('data-arena-target'));
 <tr><td>Десятина падальщика</td><td>Цель получает −6 очков при следующем завершении обычной игры, владелец +3</td><td>После завершения обычной игры целью; дроп и просмотр не расходуют</td></tr>
 <tr><td>Развенчание</td><td>Снимает случайную положительную молитву цели</td><td>При применении</td></tr>
 <tr><td>Удушье</td><td>Подавляет «Сладкую кровь» цели до конца прохождения; если действующей «Сладкой крови» нет — добавляет «Шёпот за гранью»</td><td>При применении</td></tr>
-<tr><td>Дар с подменой</td><td>Копирует случайную доступную положительную молитву цели владельцу и заменяет её негативной</td><td>При применении</td></tr>
+<tr><td>Дар с подменой</td><td>Копирует случайную доступную положительную молитву цели владельцу и заменяет её негативной. «Печать сохранения» цели не защищает</td><td>При применении</td></tr>
 <tr><td>Двойной оброк</td><td>Следующая мини-игра цели: без плюса, минус удваивается</td><td>При зачёте мини-игры целью</td></tr>
 <tr><td>Костяной карманник</td><td>Забирает 1 гнилой палец у цели и передаёт владельцу</td><td>При применении</td></tr>
 </tbody>
@@ -3885,7 +3924,7 @@ selectArena(btn.getAttribute('data-arena-target'));
 <summary>Подробности применения и причины отказа</summary>
 <ul>
 <li><b>«Развенчание»</b> не применяется, если у цели нет доступной положительной молитвы. Активные «Следы паломника», «Милость костра» и «Билет в театр теней» не снимаются.</li>
-<li><b>«Дар с подменой»</b> нельзя применить к себе. Копируется случайная положительная молитва цели, кроме защищённых активных «Следов паломника», «Милости костра» и «Билета в театр теней», и только если такой молитвы ещё нет у владельца; «Право на вызов» — исключение и копируется даже при наличии. Выключенные «Следы паломника», «Милость костра» и «Билет в театр теней» доступны для копирования. Негативная молитва для замены берётся из инвентаря владельца (только отсутствующая у цели), а если подходящих нет — из общего списка негативных молитв, исключая уже имеющиеся у цели. Если заменой стал «Обет без помощи», он выключает «Следы паломника» и «Милость костра» у цели, даже если они были активны.</li>
+<li><b>«Дар с подменой»</b> нельзя применить к себе. Копируется случайная положительная молитва цели, кроме защищённых активных «Следов паломника», «Милости костра» и «Билета в театр теней», и только если такой молитвы ещё нет у владельца; «Право на вызов» — исключение и копируется даже при наличии. Выключенные «Следы паломника», «Милость костра» и «Билет в театр теней» доступны для копирования. Негативная молитва для замены берётся из инвентаря владельца (только отсутствующая у цели), а если подходящих нет — из общего списка негативных молитв, исключая уже имеющиеся у цели. Если заменой стал «Обет без помощи», он выключает «Следы паломника» и «Милость костра» у цели, даже если они были активны. «Печать сохранения» на эту гнусность не действует и не расходуется.</li>
 <li><b>«Удушье»</b> подавляет только действующую «Сладкую кровь». Подавленная «Сладкая кровь» не даёт бонус и не сгорает; после завершения подавление снимается, и «Сладкая кровь» снова работает в следующем прохождении.</li>
 <li><b>«Двойной оброк»</b> срабатывает при зачёте любой мини-игры: положительный результат становится 0, отрицательный удваивается.</li>
 <li><b>«Костяной карманник»</b> не применяется, если у цели 0 гнилых пальцев.</li>
@@ -5584,8 +5623,8 @@ function renderInventory(streamerIdx) {
           case 'removeAllPositive':
             statusBadge = `<span style="font-size: 11px; color: #b39ad6; margin-top: 4px;">⚡ Деструктивный</span>`;
             break;
-          case 'addRandomVulgarity':
-            statusBadge = `<span style="font-size: 11px; color: #e0655f; margin-top: 4px;">🎲 Случайный</span>`;
+          case 'addRandomNegative':
+            statusBadge = `<span style="font-size: 11px; color: #e0655f; margin-top: 4px;">🎲 Случайная негативная молитва</span>`;
             break;
         }
       }
@@ -5828,7 +5867,7 @@ document.addEventListener('DOMContentLoaded', function () {
         case 'removeAllPositive': conditionText = 'Удаляет все +'; break;
         case 'minusPoints': conditionText = `${condition.value} очков`; break;
         case 'minusPokeballs': conditionText = `${condition.value} гнилых пальцев`; break;
-        case 'addRandomVulgarity': conditionText = 'Случайная гнусность'; break;
+        case 'addRandomNegative': conditionText = 'Случайная негативная молитва'; break;
         case 'calculatePlusMinus': conditionText = 'Расчёт «Весов греха»'; break;
       }
       if (conditionText) badges += badge('condition', `⚡ ${conditionText}`);
@@ -5886,7 +5925,7 @@ const EFFECTS_CONDITIONS = {
   'stench': { trigger: 'onApply', action: 'removeAllPositive' },
   'zasho': { trigger: 'onApply', action: 'minusPoints', value: -3 },
   'crap': { trigger: 'onApply', action: 'minusPoints', value: -6 },
-  'stick': { trigger: 'onApply', action: 'addRandomVulgarity' },
+  'stick': { trigger: 'onApply', action: 'addRandomNegative' },
   'wasted': { trigger: 'onApply', action: 'minusPokeballs', value: -1 },
   'plusminus': { trigger: 'onApply', action: 'calculatePlusMinus' }
 };
@@ -6154,7 +6193,7 @@ const EFFECTS_DB = {
     { id: 'cookie', name: 'Пряник надзирателя', desc: 'Дроп игры без штрафа (0% вместо 50%). При одновременном наличии с «Кнутом надзирателя» обе молитвы взаимно аннулируются и действует обычный штраф 50%.', auto: false },
     { id: 'casual', name: 'Следы паломника', desc: 'Включаются после выбора игры: позволяют смотреть любое прохождение игры и пользоваться полученной информацией. Не меняют формулу очков и награды — прохождение считается обычным. После завершения или дропа молитва расходуется.', auto: false },
     { id: 'bittner', name: 'Второй оборот судьбы', desc: 'Позволяет совершить реролл колеса аукциона, если выпавший лот не является лидером аукциона.', auto: false },
-    { id: 'bubble', name: 'Печать сохранения', desc: 'Блокирует следующую молитву, снимающую положительные молитвы.', auto: false },
+    { id: 'bubble', name: 'Печать сохранения', desc: 'Одноразовая. Блокирует одну негативную молитву или гнусность, снимающую молитвы («Пожиратель даров», «Поругание святыни», «Развенчание»): их эффект аннулируется, а печать сгорает. «Дар с подменой» пробивает защиту — печать его не блокирует и не расходуется.', auto: false },
     { id: 'malebenx', name: 'Молитва об очищении', desc: 'Снимает случайную негативную молитву. Если снято «Клеймо четвёртой язвы», лимит гнусностей сразу вернётся с 4 к 3. Если негативных молитв нет — блокирует следующую негативную.', auto: false },
     { id: 'position', name: 'Дань за ранг', desc: 'Даёт количество очков, соответствующее вашему месту в таблице.', auto: true },
     { id: 'subsuck', name: 'Чужая благодать', desc: 'Даёт количество очков, равное числу положительных молитв у случайного другого стримера.', auto: false },
@@ -6189,7 +6228,7 @@ const EFFECTS_DB = {
     { id: 'mark', name: 'Клеймо четвёртой язвы', desc: 'Лимит гнусностей в текущем цикле увеличивается с 3 до 4 (одновременно можно иметь только одно Клеймо). Если Клеймо снято — например, «Молитвой об очищении» — лимит сразу вернётся к 3, а уже использованные 4 гнусности останутся в счётчике. Сгорает после завершения прохождения.', auto: false },
     { id: 'agony', name: 'Цена долгих мук', desc: 'После прохождения потеряйте очки по длительности (до 10 ч −3, до 20 ч −6, 20+ ч −9).', auto: false },
     { id: 'madness', name: 'Шёпот за гранью', desc: 'Уменьшает получаемые очки за прохождение игры на 5%.', auto: false },
-    { id: 'stick', name: 'Проклятие с отдачей', desc: 'Примените на себя случайную гнусность.', auto: true },
+    { id: 'stick', name: 'Проклятие с отдачей', desc: 'Срабатывает сразу при получении: заменяется случайной негативной молитвой, которая применяется на владельца. Замена записывается в журнал.', auto: true },
     { id: 'wasted', name: 'Палец в уплату', desc: 'Забирает 1 гнилой палец.', auto: true, pokeballs: -1 },
     { id: 'shots', name: 'Проклятый залог', desc: 'Ставка следующей дуэли владельца сразу 3% за победу и 7% штрафа при поражении вместо базовых 5%. Срабатывает автоматически и сгорает после первой же дуэли независимо от исхода. При наличии «Кровавого залога» обе молитвы взаимно аннулируются и в дуэли не участвуют.', auto: false }
   ],
@@ -6501,6 +6540,12 @@ function logEffect(inv, item, note, pointDelta, percent) {
   }
   inv.history.push({id: item.id, name: item.name, desc: item.desc || '', note, category: item.category, addedAt: new Date().toLocaleTimeString('ru-RU'), ...extra});
 }
+/* Запись о только что полученной молитве: заменяет стандартное «получено»,
+   чтобы в журнале было видно источник — колесо, «Храм Огня» или замену. */
+function retitleLastEntry(inv, id, note) {
+  const last = inv?.history?.[inv.history.length - 1];
+  if (last && last.id === id && last.note === 'получено') last.note = note;
+}
 function consumeEffect(idx, item, reason, pointDelta, percent) {
   const inv = INVENTORY_DB[idx];
   const index = inv?.effects.indexOf(item) ?? -1;
@@ -6750,8 +6795,17 @@ function addEffectToInventory(streamerIndex, effectId, category) {
       const inv = ensureInventory(idx);
       const duplicate = effect.category !== 'vulgarity' && effect.id !== 'duelant' && inv.effects.some(item => item.id === effect.id);
       if (duplicate) { skipped.push(window.__STREAMERS[idx].name); return; }
-      const item = addEffectToInventory(idx, effect.id, effect.category);
-      if (item) { added++; logEffect(inv, item, 'выдана через Храм Огня'); }
+      // Обычные молитвы проходят тем же путём, что и выпавшие с колеса:
+      // авто-молитвы сразу срабатывают, конфликты и «Печать сохранения»
+      // учитываются. Гнусности остаются предметами до выбора цели.
+      let applied = false;
+      if (effect.category !== 'vulgarity' && typeof window.__applyPrayerToOwner === 'function') {
+        applied = window.__applyPrayerToOwner(effect.name, idx);
+        if (applied) retitleLastEntry(inv, effect.id, 'выдана через Храм Огня');
+      }
+      const item = applied ? null : addEffectToInventory(idx, effect.id, effect.category);
+      if (applied || item) { added++; }
+      if (item) logEffect(inv, item, 'выдана через Храм Огня');
     });
     if (!added) return fireNotify(`«${effect.name}» уже есть у выбранных стримеров`, 'error');
     fireLog(`Выдана молитва «${effect.name}»: ${added} стр.${skipped.length ? ` (пропущено ${skipped.length})` : ''}`, '');
@@ -6930,7 +6984,7 @@ function addEffectToInventory(streamerIndex, effectId, category) {
     animating: false,
     winner: null,
     history: [],
-    sound: false,
+    sound: true,
     activePreset: null
   };
 
@@ -6971,7 +7025,8 @@ function addEffectToInventory(streamerIndex, effectId, category) {
       localStorage.setItem(STORE_KEY, JSON.stringify({
         options: state.options.map(function (o) { return { id: o.id, label: o.label }; }),
         history: state.history,
-        sound: state.sound
+        sound: state.sound,
+        soundChoice: state.sound
       }));
     } catch (e) {}
   }
@@ -7000,7 +7055,9 @@ function addEffectToInventory(streamerIndex, effectId, category) {
           return h;
         });
       }
-      if (d && d.sound) state.sound = true;
+      // soundChoice — явный выбор пользователя. Ключ sound из старых сохранений
+      // не читаем: раньше звук нельзя было включить, и там всегда было false.
+      if (d && typeof d.soundChoice === 'boolean') state.sound = d.soundChoice;
       if (migrated) save();
     } catch (e) {}
   }
@@ -7622,7 +7679,10 @@ function addEffectToInventory(streamerIndex, effectId, category) {
       return true;
     }
 
-    if (['homunculus', 'stench', 'lost'].includes(item.id) && useFirstEffect(targetIdx, 'bubble', 'предотвращён сброс молитв')) {
+    // «Печать сохранения» — одноразовая: блокирует одну молитву, снимающую
+    // молитвы, аннулирует её эффект и сгорает. «Дар с подменой» обработан выше
+    // отдельной операцией и печать не встречает.
+    if (['homunculus', 'stench', 'lost'].includes(item.id) && useFirstEffect(targetIdx, 'bubble', `сгорела: заблокирована молитва «${item.name}»; молитвы сохранены`)) {
       consumeEffect(targetIdx, item, `заблокировано молитвой «${getPrayerById('bubble').name}»; положительные молитвы сохранены`);
       document.dispatchEvent(new Event('inventory-change'));
       return true;
@@ -7770,6 +7830,7 @@ function addEffectToInventory(streamerIndex, effectId, category) {
         if (positives.length > 0) {
           const randomPositive = positives[Math.floor(Math.random() * positives.length)];
           consumeEffect(streamerIdx, randomPositive, `сброшено молитвой «${effect.name}»`);
+          logEffect(inv, effect, `применено: сброшена молитва «${randomPositive.name}»`);
           toast(`💀 «${effect.name}»: сброшена молитва «${randomPositive.name}»`);
         } else {
           consumeEffect(streamerIdx, effect, 'не сработала: нет положительных молитв для удаления');
@@ -7809,15 +7870,24 @@ function addEffectToInventory(streamerIndex, effectId, category) {
         toast(available ? `${effect.name}: ${condition.value} гнилых пальцев` : `${effect.name}: нет свободного гнилого пальца`);
         break;
         
-      case 'addRandomVulgarity':
-        // Проклятие с отдачей: добавить случайную гнусность самому себе
-        const vulgareEffects = EFFECTS_DB.vulgarity;
-        const randomVulgarity = vulgareEffects[Math.floor(Math.random() * vulgareEffects.length)];
-        logEffect(inv, effect, `применено: добавлена гнусность «${randomVulgarity.name}»`);
-        // Правило самой молитвы: гнусность падает на владельца, поэтому
-        // проверка «нельзя применить к себе» здесь пропускается.
-        applyEffectToStreamer(randomVulgarity.name, streamerIdx, streamerIdx, true);
+      case 'addRandomNegative': {
+        // Проклятие с отдачей: вместо гнусности заменяется случайной негативной
+        // молитвой, которая сразу применяется на владельца. Уже имеющиеся
+        // негативные молитвы и само проклятие в выбор не попадают.
+        const ownedNegative = new Set(inv.effects.filter(e => e.category === 'negative').map(e => e.id));
+        const pool = EFFECTS_DB.negative.filter(e => e.id !== effect.id && !ownedNegative.has(e.id));
+        if (!pool.length) {
+          logEffect(inv, effect, 'не сработало: у владельца уже есть все негативные молитвы');
+          toast(`🎲 ${effect.name}: все негативные молитвы уже есть у владельца`);
+          break;
+        }
+        const randomNegative = pool[Math.floor(Math.random() * pool.length)];
+        logEffect(inv, effect, `применено: заменена случайной негативной молитвой «${randomNegative.name}»`);
+        applyEffectToStreamer(randomNegative.name, streamerIdx, streamerIdx);
+        retitleLastEntry(inv, randomNegative.id, `получено: вместо молитвы «${effect.name}»`);
+        toast(`🎲 ${effect.name}: заменена молитвой «${randomNegative.name}»`);
         break;
+      }
         
       case 'calculatePlusMinus': {
         // Считаем сразу при выпадении и только по выпадениям текущего цикла,
@@ -8047,6 +8117,12 @@ function addEffectToInventory(streamerIndex, effectId, category) {
     showTargetStreamerDialog(definition.name, ownerIdx, definition, item);
   };
 
+  /* Единый путь применения молитвы к владельцу: им пользуются колесо и
+     «Храм Огня», поэтому автоприменение и защита везде работают одинаково. */
+  window.__applyPrayerToOwner = function (effectName, idx) {
+    return applyEffectToStreamer(effectName, Number(idx), Number(idx));
+  };
+
   /* ---------- sound ---------- */
   var actx = null;
   function ensureAudio() {
@@ -8144,6 +8220,23 @@ function addEffectToInventory(streamerIndex, effectId, category) {
 
   /* ---------- events ---------- */
   spinBtn.addEventListener('click', spin);
+
+  /* Переключатель звука: щелчки при вращении и сигнал при выпадении */
+  var soundToggle = document.getElementById('wheel-sound-toggle');
+  function renderSoundToggle() {
+    if (!soundToggle) return;
+    soundToggle.setAttribute('aria-pressed', String(state.sound));
+    soundToggle.textContent = state.sound ? '🔔 Звук: вкл.' : '🔕 Звук: выкл.';
+  }
+  if (soundToggle) {
+    soundToggle.addEventListener('click', function () {
+      state.sound = !state.sound;
+      if (state.sound) ensureAudio();
+      renderSoundToggle();
+      save();
+      toast(state.sound ? 'Звук колеса включён' : 'Звук колеса выключен');
+    });
+  }
   canvas.addEventListener('click', function (e) {
     var rect = canvas.getBoundingClientRect();
     var x = e.clientX - rect.left, y = e.clientY - rect.top;
@@ -8214,6 +8307,7 @@ function addEffectToInventory(streamerIndex, effectId, category) {
   document.addEventListener('inventory-change', renderAvailableWheels);
   renderAvailableWheels();
   load();
+  renderSoundToggle();
   if (!state.options.length) {
     state.options = [
       { id: uid(), label: 'Пицца' },
@@ -8248,7 +8342,8 @@ function addEffectToInventory(streamerIndex, effectId, category) {
       return {
         options: state.options.map(function (o) { return { id: String(o.id), label: String(o.label) }; }),
         history: state.history.map(function (h) { return { label: String(h.label), time: String(h.time || '') }; }),
-        sound: !!state.sound
+        sound: !!state.sound,
+        soundChoice: !!state.sound
       };
     },
     apply: function (data) {
@@ -8272,7 +8367,8 @@ function addEffectToInventory(streamerIndex, effectId, category) {
           if (typeof canonicalPrayerLabel === 'function') label = canonicalPrayerLabel(label).slice(0, 42);
           return { label: label, time: typeof h.time === 'string' ? h.time.slice(0, 16) : '' };
         });
-      state.sound = !!data.sound;
+      if (typeof data.soundChoice === 'boolean') state.sound = data.soundChoice;
+      renderSoundToggle();
       state.winner = null;
       resultBox.classList.remove('show');
       resultDesc.textContent = '';
