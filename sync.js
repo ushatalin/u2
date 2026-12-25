@@ -26,6 +26,11 @@
   var DOC_IDS = ['s0', 's1', 's2', 's3', 's4', 's5', 'fire', 'wheel', 'flappy'];
   var STREAMER_DOC = /^s[0-5]$/;
   var DEFAULT_BASE = 'https://textdb.online';
+  // Пользовательская остановка синхронизации запоминается в этом браузере.
+  var STOP_KEY = 'ushatalus.sync.stopped';
+  var userStopped = false;
+  try { userStopped = localStorage.getItem(STOP_KEY) === '1'; } catch (e) {}
+  var explicitSyncOn = false;
 
   var config = {
     enabled: true,
@@ -49,7 +54,7 @@
   if (params) {
     var syncParam = params.get('sync');
     if (syncParam === '0' || syncParam === 'off' || syncParam === 'false') config.enabled = false;
-    if (params.get('sync') === '1' || params.get('sync') === 'on') config.enabled = true;
+    if (params.get('sync') === '1' || params.get('sync') === 'on') { config.enabled = true; explicitSyncOn = true; }
     if (params.get('room')) config.room = params.get('room');
     if (params.get('backend')) config.backend = params.get('backend');
     if (params.get('base')) config.baseUrl = params.get('base');
@@ -65,6 +70,15 @@
   config.pushDelayMs = Math.max(50, Number(config.pushDelayMs) || 650);
   config.detectMs = Math.max(150, Number(config.detectMs) || 400);
   config.enabled = config.enabled !== false;
+  if (userStopped) {
+    // Явный ?sync=1 снимает пользовательскую остановку, иначе браузер остаётся офлайн.
+    if (explicitSyncOn) {
+      userStopped = false;
+      try { localStorage.removeItem(STOP_KEY); } catch (e) {}
+    } else {
+      config.enabled = false;
+    }
+  }
 
   /* ------------------------------------------------------------------ */
   /* Ключи комнаты и хранилища                                           */
@@ -93,6 +107,7 @@
   var keyPrefix = 'ush1_' + roomToken;
   var metaKey = keyPrefix + '_meta';
   var metaStoreKey = 'ushatalus.sync.v1.' + roomToken;
+  var stopBaseStoreKey = 'ushatalus.sync.stopped.v1.' + roomToken;
 
   function docKey(id) { return keyPrefix + '_' + id + '_m'; }
   function chunkKey(id, rev, index) { return keyPrefix + '_' + id + '_' + rev + '_' + index; }
@@ -271,6 +286,7 @@
   var applyingRemote = false;
   var pendingUiRefresh = false;
   var hadWheelStoreAtInit = false;
+  var fireResetBound = false;
   var waiters = [];
   var statusState = 'init';
   var statusDetail = '';
@@ -870,7 +886,8 @@
       ok: 'Синхр. ✓',
       error: 'Синхр.: ошибка',
       offline: 'Офлайн',
-      local: 'Только этот браузер'
+      local: 'Только этот браузер',
+      stopped: 'Синхр. выкл.'
     };
     el.textContent = labels[state] || state;
     var title = [];
@@ -881,10 +898,15 @@
       if (statusDetail) title.push('Статус: ' + statusDetail);
       title.push('Нажмите, чтобы синхронизироваться сейчас.');
     } else {
-      title.push('Синхронизация отключена: данные хранятся только в этом браузере.');
-      title.push('Включить: параметр ?sync=1 или window.USHA_SYNC_CONFIG.');
+      title.push(userStopped
+        ? 'Синхронизация остановлена: данные хранятся только в этом браузере.'
+        : 'Синхронизация отключена: данные хранятся только в этом браузере.');
+      title.push('Включить: кнопка ▶ рядом или параметр ?sync=1.');
     }
     el.title = title.join('\n');
+  }
+  function disabledState() {
+    return userStopped ? 'stopped' : 'local';
   }
 
   /* ------------------------------------------------------------------ */
@@ -937,18 +959,23 @@
       clearTimeout(retryTimer);
       retryTimer = null;
       lastSyncAt = Date.now();
-      setStatus('ok');
+      if (config.enabled) setStatus('ok');
     } catch (err) {
-      errorFailures++;
-      var wait = Math.min(30000, errorFailures * 1500);
-      retryAt = Date.now() + wait;
-      setStatus('error', err && err.message ? err.message : err);
-      console.warn('[USHA sync] Ошибка синхронизации:', err);
-      clearTimeout(retryTimer);
-      retryTimer = setTimeout(retryTimerFire, wait);
+      if (!config.enabled) {
+        // Синхронизацию остановили, пока запрос был в пути: повтор не планируем.
+        setStatus(disabledState());
+      } else {
+        errorFailures++;
+        var wait = Math.min(30000, errorFailures * 1500);
+        retryAt = Date.now() + wait;
+        setStatus('error', err && err.message ? err.message : err);
+        console.warn('[USHA sync] Ошибка синхронизации:', err);
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(retryTimerFire, wait);
+      }
     } finally {
       syncing = false;
-      if (queuedSync && !retryAt) {
+      if (queuedSync && !retryAt && config.enabled) {
         queuedSync = false;
         clearTimeout(pushTimer);
         pushTimer = setTimeout(function () { pushTimer = null; runSync(); }, 0);
@@ -1018,7 +1045,8 @@
       localEpoch: localEpoch,
       remoteEpoch: remoteEpoch,
       lastSyncAt: lastSyncAt,
-      syncing: syncing
+      syncing: syncing,
+      stoppedByUser: userStopped
     };
   }
   function syncNow() {
@@ -1050,6 +1078,14 @@
         syncNow();
       });
     }
+    var toggle = document.getElementById('sync-toggle');
+    if (toggle) {
+      toggle.addEventListener('click', function () {
+        if (config.enabled) stopSyncByUser();
+        else startSyncByUser();
+      });
+    }
+    updateSyncToggle();
     window.addEventListener('online', function () {
       retryAt = 0;
       errorFailures = 0;
@@ -1071,18 +1107,100 @@
     });
   }
 
+  function updateSyncToggle() {
+    var btn = document.getElementById('sync-toggle');
+    if (!btn) return;
+    var active = !!config.enabled;
+    btn.textContent = active ? '⏸' : '▶';
+    btn.setAttribute('data-state', active ? 'on' : 'off');
+    btn.setAttribute('aria-pressed', String(!active));
+    btn.setAttribute('aria-label', active ? 'Остановить синхронизацию' : 'Включить синхронизацию');
+    btn.title = active
+      ? 'Остановить синхронизацию: новые изменения останутся только в этом браузере'
+      : 'Включить синхронизацию';
+  }
+  function startSyncTimers() {
+    if (!fireResetBound) {
+      fireResetBound = true;
+      document.addEventListener('fire-stats-reset', onFireStatsReset);
+    }
+    if (detectTimer === null) detectTimer = setInterval(detectTick, config.detectMs);
+    if (pollTimer === null) pollTimer = setInterval(pollTick, config.pollMs);
+  }
+  function stopSyncTimers() {
+    if (detectTimer !== null) { clearInterval(detectTimer); detectTimer = null; }
+    if (pollTimer !== null) { clearInterval(pollTimer); pollTimer = null; }
+    if (pushTimer !== null) { clearTimeout(pushTimer); pushTimer = null; }
+    if (retryTimer !== null) { clearTimeout(retryTimer); retryTimer = null; }
+    queuedSync = false;
+    retryAt = 0;
+    errorFailures = 0;
+  }
+  function saveStoppedSnapshot() {
+    // Снимок нужен, чтобы после перезагрузки в режиме остановки отличить
+    // локальные правки, сделанные во время остановки, от уже синхронизированных.
+    try {
+      localStorage.setItem(stopBaseStoreKey, JSON.stringify({
+        v: 1,
+        roomToken: roomToken,
+        savedAt: Date.now(),
+        lastSig: lastSig,
+        baselineSig: baselineSig,
+        dirty: dirty
+      }));
+    } catch (e) {}
+  }
+  function clearStoppedSnapshot() {
+    try { localStorage.removeItem(stopBaseStoreKey); } catch (e) {}
+  }
+  function loadStoppedSnapshot() {
+    try {
+      var raw = localStorage.getItem(stopBaseStoreKey);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      if (!data || data.roomToken !== roomToken) return null;
+      return data;
+    } catch (e) { return null; }
+  }
+  function stopSyncByUser() {
+    if (!config.enabled) return;
+    detectLocalChanges();
+    saveStoppedSnapshot();
+    userStopped = true;
+    try { localStorage.setItem(STOP_KEY, '1'); } catch (e) {}
+    config.enabled = false;
+    stopSyncTimers();
+    setStatus('stopped');
+    updateSyncToggle();
+  }
+  function startSyncByUser() {
+    if (config.enabled) return;
+    userStopped = false;
+    try { localStorage.removeItem(STOP_KEY); } catch (e) {}
+    config.enabled = true;
+    // Пока синхронизация была остановлена, правки не отслеживались: считаем их свежими.
+    detectLocalChanges();
+    for (var i = 0; i < DOC_IDS.length; i++) {
+      if (dirty[DOC_IDS[i]]) updatedAt[DOC_IDS[i]] = nextStamp();
+    }
+    clearStoppedSnapshot();
+    setStatus('syncing');
+    updateSyncToggle();
+    startSyncTimers();
+    requestSync(true);
+  }
+
   function startSync() {
     if (ready) return;
     ready = true;
     bindUi();
     if (!config.enabled) {
-      setStatus('local');
+      setStatus(disabledState());
       flushWaiters();
       return;
     }
-    document.addEventListener('fire-stats-reset', onFireStatsReset);
-    detectTimer = setInterval(detectTick, config.detectMs);
-    pollTimer = setInterval(pollTick, config.pollMs);
+    if (explicitSyncOn) clearStoppedSnapshot();
+    startSyncTimers();
     setStatus('syncing');
     requestSync(true);
   }
@@ -1097,14 +1215,24 @@
     hadWheelStoreAtInit = false;
     try { hadWheelStoreAtInit = localStorage.getItem('wheel-of-choice.v1') !== null; } catch (e) {}
     loadLocalMeta();
+    var stopSnap = userStopped ? loadStoppedSnapshot() : null;
     for (var i = 0; i < DOC_IDS.length; i++) {
       var id = DOC_IDS[i];
       updatedAt[id] = 0;
       var sig = signatureOf(id);
-      lastSig[id] = sig;
-      baselineSig[id] = sig;
-      dirty[id] = false;
+      if (stopSnap && stopSnap.lastSig && typeof stopSnap.lastSig[id] === 'string') {
+        lastSig[id] = stopSnap.lastSig[id];
+        baselineSig[id] = (stopSnap.baselineSig && typeof stopSnap.baselineSig[id] === 'string') ? stopSnap.baselineSig[id] : sig;
+        dirty[id] = !!(stopSnap.dirty && stopSnap.dirty[id]);
+      } else {
+        lastSig[id] = sig;
+        baselineSig[id] = sig;
+        dirty[id] = false;
+      }
     }
+    // В режиме остановки тоже отмечаем правки, сделанные после перезагрузки,
+    // чтобы при возобновлении они ушли как свежие (сеть при этом не трогаем).
+    if (stopSnap) detectLocalChanges();
     startSync();
   }
 
